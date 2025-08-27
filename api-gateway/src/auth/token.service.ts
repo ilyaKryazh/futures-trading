@@ -11,7 +11,6 @@ export interface TokenPayload {
 export interface TokenResponse {
   access_token: string;
   refresh_token: string;
-  expires_in: number; // access token expiration time in seconds
 }
 
 @Injectable()
@@ -51,13 +50,9 @@ export class TokenService {
     const access_token = this.generateAccessToken(payload);
     const refresh_token = this.generateRefreshToken(payload);
 
-    // Calculate expiration time in seconds (15 minutes = 900 seconds)
-    const expires_in = 15 * 60;
-
     return {
       access_token,
       refresh_token,
-      expires_in,
     };
   }
 
