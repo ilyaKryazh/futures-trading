@@ -1,10 +1,6 @@
-/*
-  Warnings:
+-- CreateExtension
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
-  - You are about to drop the `Ticker` table. If the table is not empty, all the data it contains will be lost.
-  - You are about to drop the `User` table. If the table is not empty, all the data it contains will be lost.
-
-*/
 -- CreateEnum
 CREATE TYPE "public"."OrderType" AS ENUM ('MARKET', 'LIMIT', 'STOP_LOSS', 'TAKE_PROFIT');
 
@@ -20,17 +16,12 @@ CREATE TYPE "public"."PositionSide" AS ENUM ('LONG', 'SHORT');
 -- CreateEnum
 CREATE TYPE "public"."PositionStatus" AS ENUM ('OPEN', 'CLOSED', 'LIQUIDATED');
 
--- DropTable
-DROP TABLE "public"."Ticker";
-
--- DropTable
-DROP TABLE "public"."User";
-
 -- CreateTable
 CREATE TABLE "public"."users" (
-    "id" TEXT NOT NULL,
+    "id" UUID NOT NULL DEFAULT uuid_generate_v1(),
     "email" TEXT NOT NULL,
     "name" TEXT,
+    "password" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -39,17 +30,17 @@ CREATE TABLE "public"."users" (
 
 -- CreateTable
 CREATE TABLE "public"."tokens" (
-    "id" TEXT NOT NULL,
+    "id" UUID NOT NULL DEFAULT uuid_generate_v1(),
     "access_token" TEXT,
     "refresh_token" TEXT,
-    "userId" TEXT NOT NULL,
+    "userId" UUID NOT NULL,
 
     CONSTRAINT "tokens_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "public"."instruments" (
-    "id" TEXT NOT NULL,
+    "id" UUID NOT NULL DEFAULT uuid_generate_v1(),
     "symbol" VARCHAR(50) NOT NULL,
     "baseAsset" VARCHAR(50) NOT NULL,
     "quoteAsset" VARCHAR(50) NOT NULL,
@@ -62,10 +53,10 @@ CREATE TABLE "public"."instruments" (
 
 -- CreateTable
 CREATE TABLE "public"."orders" (
-    "id" TEXT NOT NULL,
-    "userId" TEXT NOT NULL,
-    "instrumentId" TEXT NOT NULL,
-    "positionId" TEXT,
+    "id" UUID NOT NULL DEFAULT uuid_generate_v1(),
+    "userId" UUID NOT NULL,
+    "instrumentId" UUID NOT NULL,
+    "positionId" UUID,
     "type" "public"."OrderType" NOT NULL,
     "side" "public"."OrderSide" NOT NULL,
     "price" DECIMAL(18,8),
@@ -79,9 +70,9 @@ CREATE TABLE "public"."orders" (
 
 -- CreateTable
 CREATE TABLE "public"."positions" (
-    "id" TEXT NOT NULL,
-    "userId" TEXT NOT NULL,
-    "instrumentId" TEXT NOT NULL,
+    "id" UUID NOT NULL DEFAULT uuid_generate_v1(),
+    "userId" UUID NOT NULL,
+    "instrumentId" UUID NOT NULL,
     "side" "public"."PositionSide" NOT NULL,
     "entryPrice" DECIMAL(18,8) NOT NULL,
     "quantity" DECIMAL(18,8) NOT NULL,
@@ -100,8 +91,8 @@ CREATE TABLE "public"."positions" (
 
 -- CreateTable
 CREATE TABLE "public"."executions" (
-    "id" TEXT NOT NULL,
-    "orderId" TEXT NOT NULL,
+    "id" UUID NOT NULL DEFAULT uuid_generate_v1(),
+    "orderId" UUID NOT NULL,
     "executedPrice" DECIMAL(18,8) NOT NULL,
     "executedQty" DECIMAL(18,8) NOT NULL,
     "fee" DECIMAL(18,8) NOT NULL DEFAULT 0,

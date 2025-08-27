@@ -6,17 +6,20 @@
 
 generator client {
   provider = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
   provider = "postgresql"
+  extensions = [uuidOssp(map: "uuid-ossp")]
   url      = "postgresql://postgres:your_postgres_password@postgres:5432/futures_db?schema=public"
 }
 
 model User {
-  id        String      @id @default(uuid())
-  email     String   @unique
+  id  String  @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  email     String      @unique
   name      String?
+  password  String
   tokens    Token[]
   orders    Order[]
   positions Position[]
@@ -27,10 +30,10 @@ model User {
 }
 
 model Token {
-  id        String      @id @default(uuid())
+  id  String  @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
   access_token String?
   refresh_token String?
-  userId  String
+  userId  String @db.Uuid
   user User @relation(fields: [userId], references: [id])
 
   @@map("tokens")
@@ -38,7 +41,7 @@ model Token {
 
 
 model Instrument {
-  id          String      @id @default(uuid())
+  id          String      @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
   symbol      String      @unique @db.VarChar(50)
   baseAsset   String      @db.VarChar(50)
   quoteAsset  String      @db.VarChar(50)
@@ -54,10 +57,10 @@ model Instrument {
 
 
 model Order {
-  id            String      @id @default(uuid())
-  userId        String
-  instrumentId  String
-  positionId    String?
+  id            String      @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  userId        String      @db.Uuid
+  instrumentId  String      @db.Uuid
+  positionId    String?     @db.Uuid
   type          OrderType
   side          OrderSide
   price         Decimal?    @db.Decimal(18, 8)
@@ -76,9 +79,9 @@ model Order {
 }
 
 model Position {
-  id            String      @id @default(uuid())
-  userId        String
-  instrumentId  String
+  id            String      @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  userId        String      @db.Uuid
+  instrumentId  String      @db.Uuid
   side          PositionSide
   entryPrice    Decimal     @db.Decimal(18, 8)
   quantity      Decimal     @db.Decimal(18, 8)
@@ -101,8 +104,8 @@ model Position {
 }
 
 model Execution {
-  id            String      @id @default(uuid())
-  orderId       String
+  id            String      @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  orderId       String      @db.Uuid
   executedPrice Decimal     @db.Decimal(18, 8)
   executedQty   Decimal     @db.Decimal(18, 8)
   fee           Decimal     @db.Decimal(18, 8) @default(0)
