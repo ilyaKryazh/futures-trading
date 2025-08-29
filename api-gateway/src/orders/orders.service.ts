@@ -8,8 +8,6 @@ import { OpenOrderDto, UpdateOrderDto } from './dto/index';
 import { OrderStatus } from '@prisma/client';
 import { KafkaService } from '../kafka/kafka.service';
 import { KafkaTopics } from '../kafka/enums';
-import { IOrderStatusHandler } from './interfaces';
-import type { OrderStatusMessage } from '../kafka/interfaces';
 
 interface User {
   sub: string;
@@ -19,7 +17,7 @@ interface User {
 }
 
 @Injectable()
-export class OrdersService implements IOrderStatusHandler {
+export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly kafkaService: KafkaService,
@@ -134,49 +132,5 @@ export class OrdersService implements IOrderStatusHandler {
       message: 'Order updated successfully',
       order: updatedOrder,
     };
-  }
-
-  async handleOrderStatusUpdate(message: OrderStatusMessage): Promise<void> {
-    try {
-      await this.processOrderStatusChange(
-        message.orderId,
-        message.status,
-        message.reason,
-      );
-    } catch (error) {
-      console.error('Error handling order status update:', error);
-      throw error;
-    }
-  }
-
-  async processOrderStatusChange(
-    orderId: string,
-    status: string,
-    reason?: string,
-  ): Promise<void> {
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-    });
-
-    if (!order) {
-      throw new NotFoundException(`Order with ID ${orderId} not found`);
-    }
-
-    // Update the order status
-    await this.prisma.order.update({
-      where: { id: orderId },
-      data: {
-        status: status as OrderStatus,
-        updatedAt: new Date(),
-        ...(reason && { reason }),
-      },
-    });
-
-    console.log(`Order ${orderId} status updated to ${status}`);
-
-    // You can add additional logic here like:
-    // - Sending notifications to users
-    // - Updating related positions
-    // - Triggering other business logic
   }
 }

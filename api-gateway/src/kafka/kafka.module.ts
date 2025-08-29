@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { KafkaService } from './kafka.service';
 import { KafkaMessageHandlerService } from './kafka-message-handler.service';
-import { OrdersModule } from '../orders/orders.module';
+import { KafkaOrderServiceService } from './kafka-order-service.service';
 
 @Module({
   imports: [
@@ -21,9 +21,13 @@ import { OrdersModule } from '../orders/orders.module';
         },
       },
     ]),
-    OrdersModule,
   ],
-  providers: [KafkaService, KafkaMessageHandlerService],
+  controllers: [],
+  providers: [
+    KafkaService,
+    KafkaMessageHandlerService,
+    KafkaOrderServiceService,
+  ],
   exports: [KafkaService],
 })
 export class KafkaModule {}

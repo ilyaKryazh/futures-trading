@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { OrdersModule } from './orders/orders.module';
+import { KafkaModule } from './kafka/kafka.module';
 import { JwtModule } from '@nestjs/jwt';
 
 @Module({
@@ -12,6 +13,7 @@ import { JwtModule } from '@nestjs/jwt';
     PrismaModule,
     AuthModule,
     OrdersModule,
+    KafkaModule,
   ],
   controllers: [],
   providers: [],

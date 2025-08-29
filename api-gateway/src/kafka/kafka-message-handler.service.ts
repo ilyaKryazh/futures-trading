@@ -2,11 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { KafkaTopics } from './enums';
 import type { KafkaMessage, OrderStatusMessage } from './interfaces';
-import { OrdersService } from '../orders/orders.service';
+import { KafkaOrderServiceService } from './kafka-order-service.service';
 
 @Injectable()
 export class KafkaMessageHandlerService {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly kafkaOrderServiceService: KafkaOrderServiceService,
+  ) {}
 
   @MessagePattern(KafkaTopics.ORDER_STATUS)
   async handleOrderStatusMessage(
@@ -15,7 +17,9 @@ export class KafkaMessageHandlerService {
     try {
       console.log('Processing order status message:', message);
 
-      await this.ordersService.handleOrderStatusUpdate(message.value);
+      await this.kafkaOrderServiceService.handleOrderStatusUpdate(
+        message.value,
+      );
 
       return {
         success: true,

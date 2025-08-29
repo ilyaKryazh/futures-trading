@@ -1,10 +1,17 @@
-import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  OnModuleInit,
+  OnModuleDestroy,
+  Inject,
+} from '@nestjs/common';
 import { ClientKafka } from '@nestjs/microservices';
 import { KafkaTopics } from './enums';
 
 @Injectable()
 export class KafkaService implements OnModuleInit, OnModuleDestroy {
-  constructor(private readonly kafkaClient: ClientKafka) {}
+  constructor(
+    @Inject('KAFKA_CLIENT') private readonly kafkaClient: ClientKafka,
+  ) {}
 
   async onModuleInit() {
     await this.kafkaClient.connect();
