@@ -54,7 +54,8 @@ export class AuthService {
         tokens,
       };
     } catch (err) {
-      throw new Error('Db error');
+      console.error(err);
+      throw new Error('Token Creation Error');
     }
   }
 
