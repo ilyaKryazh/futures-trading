@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "public"."instruments" ALTER COLUMN "baseAsset" DROP NOT NULL,
+ALTER COLUMN "quoteAsset" DROP NOT NULL,
+ALTER COLUMN "tickSize" DROP NOT NULL,
+ALTER COLUMN "lotSize" DROP NOT NULL;

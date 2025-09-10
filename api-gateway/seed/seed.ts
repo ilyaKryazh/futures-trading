@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SeedModule } from './seed.module';
+import axios from 'axios';
 
 async function bootstrap() {
   console.log('Starting database seeding...');
@@ -11,16 +12,17 @@ async function bootstrap() {
   const prisma = app.get(PrismaService);
 
   try {
-    // TODO: Implement your seeding logic here
-    console.log('Seeding database...');
-
-    // Example seeding operations:
-    // await prisma.user.createMany({
-    //   data: [
-    //     { email: 'admin@example.com', password: 'hashedPassword' },
-    //     { email: 'user@example.com', password: 'hashedPassword' }
-    //   ]
-    // });
+    const data = await axios.get<{ symbols: { symbol: string }[] }>(
+      'https://api.binance.com/api/v3/exchangeInfo',
+    );
+    const symbols = data.data.symbols;
+    for (const symbol of symbols) {
+      await prisma.instrument.create({
+        data: {
+          symbol: symbol.symbol,
+        },
+      });
+    }
 
     console.log('Database seeding completed successfully!');
   } catch (error) {

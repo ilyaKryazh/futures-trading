@@ -9,7 +9,7 @@ import {
 import { AuthService } from './auth.service';
 import { AuthGuard } from './guards/auth.guard';
 import { Public } from './decorators/public.decorator';
-import type { LoginDto } from './dto';
+import type { LoginDto, RegisterDto } from './dto';
 
 interface AuthenticatedRequest extends Request {
   user: {
@@ -46,5 +46,11 @@ export class AuthController {
       message: 'This is protected data',
       timestamp: new Date().toISOString(),
     };
+  }
+
+  @Public()
+  @Post('register')
+  async register(@Body() registerDto: RegisterDto) {
+    return await this.authService.register(registerDto);
   }
 }

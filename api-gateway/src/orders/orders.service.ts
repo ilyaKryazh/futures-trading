@@ -8,6 +8,7 @@ import { OpenOrderDto, UpdateOrderDto } from './dto/index';
 import { OrderStatus } from '@prisma/client';
 import { KafkaService } from '../kafka/kafka.service';
 import { KafkaTopics } from '../kafka/enums';
+import { RedisService } from '../redis/redis.service';
 
 interface User {
   sub: string;
@@ -21,7 +22,12 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly kafkaService: KafkaService,
+    private readonly redisService: RedisService,
   ) {}
+
+  async getInstruments() {
+    return await this.prisma.instrument.findMany();
+  }
 
   async openOrder(openOrderDto: OpenOrderDto, user: User) {
     const instrument = await this.prisma.instrument.findUnique({
@@ -32,6 +38,8 @@ export class OrdersService {
       throw new NotFoundException('Instrument not found');
     }
 
+    const price = await this.getPrice(openOrderDto.instrumentId);
+
     const order = await this.prisma.order.create({
       data: {
         ...openOrderDto,
@@ -39,7 +47,7 @@ export class OrdersService {
         status: OrderStatus.NEW,
         type: openOrderDto.type,
         side: openOrderDto.side,
-        price: openOrderDto.price,
+        price: price.price,
         quantity: openOrderDto.quantity,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -132,5 +140,27 @@ export class OrdersService {
       message: 'Order updated successfully',
       order: updatedOrder,
     };
+  }
+
+  async getPrice(instrumentId: string): Promise<{ price: string }> {
+    const symbol = await this.prisma.instrument.findUnique({
+      where: { id: instrumentId },
+    });
+
+    if (!symbol) {
+      throw new NotFoundException('Instrument not found');
+    }
+
+    let price = await this.redisService.get(symbol.symbol);
+
+    if (!price) {
+      price = await this.redisService.get(`BTCUSDT`);
+    }
+
+    if (!price) {
+      throw new NotFoundException('Price not found');
+    }
+
+    return price as { price: string };
   }
 }

@@ -6,6 +6,7 @@
 
 generator client {
   provider = "prisma-client-js"
+  output   = "../generated/prisma"
   previewFeatures = ["postgresqlExtensions"]
 }
 
@@ -41,12 +42,12 @@ model Token {
 
 
 model Instrument {
-  id          String      @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
-  symbol      String      @unique @db.VarChar(50)
-  baseAsset   String      @db.VarChar(50)
-  quoteAsset  String      @db.VarChar(50)
-  tickSize    Decimal     @db.Decimal(18, 8)
-  lotSize     Decimal     @db.Decimal(18, 8)
+  id          String       @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  symbol      String       @unique @db.VarChar(50)
+  baseAsset   String?      @db.VarChar(50)
+  quoteAsset  String?      @db.VarChar(50)
+  tickSize    Decimal?     @db.Decimal(18, 8)
+  lotSize     Decimal?     @db.Decimal(18, 8)
   createdAt   DateTime    @default(now())
   orders      Order[]
   positions   Position[]

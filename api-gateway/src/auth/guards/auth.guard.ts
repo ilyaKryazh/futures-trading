@@ -47,7 +47,7 @@ export class AuthGuard implements CanActivate {
 
     try {
       const payload = await this.jwtService.verifyAsync<JwtPayload>(token, {
-        secret: process.env.JWT_SECRET || 'your-secret-key',
+        secret: process.env.JWT_ACCESS_SECRET,
       });
 
       // Attach user info to request for use in controllers

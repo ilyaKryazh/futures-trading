@@ -24,7 +24,7 @@ export class TokenService {
    */
   generateAccessToken(payload: TokenPayload): string {
     return this.jwtService.sign(payload, {
-      expiresIn: '15m', // 15 minutes - typical for access tokens
+      expiresIn: '9d', // 15 minutes - typical for access tokens
       secret: process.env.JWT_ACCESS_SECRET || 'access-secret',
     });
   }

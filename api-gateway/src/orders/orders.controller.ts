@@ -6,10 +6,12 @@ import {
   Param,
   UseGuards,
   Request,
+  Get,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { OpenOrderDto, UpdateOrderDto } from './dto/index';
 import { OrdersService } from './orders.service';
+import { Public } from '../auth';
 
 interface AuthenticatedRequest extends Request {
   user: {
@@ -24,6 +26,12 @@ interface AuthenticatedRequest extends Request {
 @UseGuards(AuthGuard)
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
+
+  @Public()
+  @Get('instruments')
+  async getInstruments() {
+    return await this.ordersService.getInstruments();
+  }
 
   @Post('open')
   async openOrder(
