@@ -1,12 +1,17 @@
-import { PrismaClient } from '@prisma/client';
-import { DatabaseServiceInterface } from '../interfaces/database.interface';
+import { injectable, singleton } from 'tsyringe';
+import { PrismaClient } from '../generated/prisma';
 
-export class DatabaseService implements DatabaseServiceInterface {
+@injectable()
+@singleton()
+export class DatabaseService {
   private prisma: PrismaClient;
 
   constructor() {
     this.prisma = new PrismaClient({
-      log: process.env.NODE_ENV === 'development' ? ['query', 'info', 'warn', 'error'] : ['error'],
+      log:
+        process.env.NODE_ENV === 'development'
+          ? ['query', 'info', 'warn', 'error']
+          : ['error'],
     });
   }
 

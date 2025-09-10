@@ -3,10 +3,17 @@ import { DatabaseService } from './database.service';
 import { KafkaService } from './kafka.service';
 import { KafkaTopics } from '../enums/kafka-topics.enum';
 import Decimal from 'decimal.js';
-import { PositionEngineInterface } from '../interfaces/position-engine.interface';
 import { PrismaClient } from '@prisma/client';
 
-export class PositionEngine implements PositionEngineInterface {
+export type OrderData = {
+  id: string;
+  userId: string;
+  instrumentId: string;
+  side: PositionSide;
+  quantity: number;
+};
+
+export class PositionEngine {
   private prisma: PrismaClient;
   private kafkaService: KafkaService;
 
@@ -19,9 +26,18 @@ export class PositionEngine implements PositionEngineInterface {
     console.log('🚀 Starting Position Engine...');
 
     // Subscribe to order events
-    await this.kafkaService.subscribe(KafkaTopics.ORDER_CREATED, this.handleOrderCreated.bind(this));
-    await this.kafkaService.subscribe(KafkaTopics.ORDER_UPDATED, this.handleOrderUpdated.bind(this));
-    await this.kafkaService.subscribe(KafkaTopics.ORDER_FILLED, this.handleOrderFilled.bind(this));
+    await this.kafkaService.subscribe(
+      KafkaTopics.ORDER_CREATED,
+      this.handleOrderCreated.bind(this),
+    );
+    await this.kafkaService.subscribe(
+      KafkaTopics.ORDER_UPDATED,
+      this.handleOrderUpdated.bind(this),
+    );
+    await this.kafkaService.subscribe(
+      KafkaTopics.ORDER_FILLED,
+      this.handleOrderFilled.bind(this),
+    );
 
     console.log('✅ Position Engine started successfully');
   }
@@ -63,15 +79,15 @@ export class PositionEngine implements PositionEngineInterface {
   }
 
   private async processOrder(orderData: any): Promise<void> {
-    const { orderId, userId, instrumentId, side, quantity, price, type } = orderData;
+    const { userId, instrumentId } = orderData;
 
     // Check if position exists for this user and instrument
     const existingPosition = await this.prisma.position.findFirst({
       where: {
         userId,
         instrumentId,
-        status: PositionStatus.OPEN
-      }
+        status: PositionStatus.OPEN,
+      },
     });
 
     if (existingPosition) {
@@ -84,7 +100,14 @@ export class PositionEngine implements PositionEngineInterface {
   }
 
   private async createNewPosition(orderData: any): Promise<void> {
-    const { userId, instrumentId, side, quantity, price, leverage = 10 } = orderData;
+    const {
+      userId,
+      instrumentId,
+      side,
+      quantity,
+      price,
+      leverage = 10,
+    } = orderData;
 
     const entryPrice = new Decimal(price || 0);
     const positionQuantity = new Decimal(quantity);
@@ -100,8 +123,8 @@ export class PositionEngine implements PositionEngineInterface {
         leverage,
         margin: margin.toFixed(8),
         status: PositionStatus.OPEN,
-        openedAt: new Date()
-      }
+        openedAt: new Date(),
+      },
     });
 
     console.log('📈 New position created:', position.id);
@@ -115,11 +138,14 @@ export class PositionEngine implements PositionEngineInterface {
       entryPrice: position.entryPrice,
       quantity: position.quantity,
       leverage: position.leverage,
-      margin: position.margin
+      margin: position.margin,
     });
   }
 
-  private async updateExistingPosition(position: Position, orderData: any): Promise<void> {
+  private async updateExistingPosition(
+    position: Position,
+    orderData: any,
+  ): Promise<void> {
     const { side, quantity, price } = orderData;
     const currentQuantity = new Decimal(position.quantity);
     const orderQuantity = new Decimal(quantity);
@@ -132,13 +158,15 @@ export class PositionEngine implements PositionEngineInterface {
     if (position.side === PositionSide.LONG && side === 'BUY') {
       // Adding to long position
       newQuantity = currentQuantity.add(orderQuantity);
-      newEntryPrice = currentEntryPrice.mul(currentQuantity)
+      newEntryPrice = currentEntryPrice
+        .mul(currentQuantity)
         .add(orderPrice.mul(orderQuantity))
         .div(newQuantity);
     } else if (position.side === PositionSide.SHORT && side === 'SELL') {
       // Adding to short position
       newQuantity = currentQuantity.add(orderQuantity);
-      newEntryPrice = currentEntryPrice.mul(currentQuantity)
+      newEntryPrice = currentEntryPrice
+        .mul(currentQuantity)
         .add(orderPrice.mul(orderQuantity))
         .div(newQuantity);
     } else {
@@ -155,8 +183,8 @@ export class PositionEngine implements PositionEngineInterface {
         quantity: newQuantity.toFixed(8),
         entryPrice: newEntryPrice.toFixed(8),
         margin: newMargin.toFixed(8),
-        updatedAt: new Date()
-      }
+        updatedAt: new Date(),
+      },
     });
 
     console.log('📊 Position updated:', updatedPosition.id);
@@ -170,7 +198,7 @@ export class PositionEngine implements PositionEngineInterface {
       entryPrice: updatedPosition.entryPrice,
       quantity: updatedPosition.quantity,
       leverage: updatedPosition.leverage,
-      margin: updatedPosition.margin
+      margin: updatedPosition.margin,
     });
   }
 
@@ -190,8 +218,8 @@ export class PositionEngine implements PositionEngineInterface {
       include: {
         user: true,
         instrument: true,
-        orders: true
-      }
+        orders: true,
+      },
     });
   }
 
@@ -199,19 +227,22 @@ export class PositionEngine implements PositionEngineInterface {
     return await this.prisma.position.findMany({
       where: {
         userId,
-        status: PositionStatus.OPEN
+        status: PositionStatus.OPEN,
       },
       include: {
         instrument: true,
-        orders: true
+        orders: true,
       },
-      orderBy: { openedAt: 'desc' }
+      orderBy: { openedAt: 'desc' },
     });
   }
 
-  async closePosition(positionId: string, closePrice: number): Promise<Position> {
+  async closePosition(
+    positionId: string,
+    closePrice: number,
+  ): Promise<Position> {
     const position = await this.prisma.position.findUnique({
-      where: { id: positionId }
+      where: { id: positionId },
     });
 
     if (!position) {
@@ -239,8 +270,8 @@ export class PositionEngine implements PositionEngineInterface {
         status: PositionStatus.CLOSED,
         closedAt: new Date(),
         closedPrice: closePriceDecimal.toFixed(8),
-        pnl: pnl.toFixed(8)
-      }
+        pnl: pnl.toFixed(8),
+      },
     });
 
     console.log('🔒 Position closed:', positionId, 'PNL:', pnl.toString());
@@ -254,7 +285,7 @@ export class PositionEngine implements PositionEngineInterface {
       entryPrice: position.entryPrice,
       closePrice: closePriceDecimal.toFixed(8),
       quantity: position.quantity,
-      pnl: pnl.toFixed(8)
+      pnl: pnl.toFixed(8),
     });
 
     return updatedPosition;

@@ -1,8 +1,10 @@
 import { Kafka, Consumer, Producer, EachMessagePayload } from 'kafkajs';
-import { KafkaServiceInterface } from '../interfaces/kafka.interface';
 import { KafkaTopics } from '../enums/kafka-topics.enum';
+import { injectable, singleton } from 'tsyringe';
 
-export class KafkaService implements KafkaServiceInterface {
+@injectable()
+@singleton()
+export class KafkaService {
   private kafka: Kafka;
   private producer: Producer;
   private consumer: Consumer;
@@ -14,13 +16,13 @@ export class KafkaService implements KafkaServiceInterface {
       brokers: [process.env.KAFKA_BROKERS || 'kafka:9092'],
       retry: {
         initialRetryTime: 100,
-        retries: 8
-      }
+        retries: 8,
+      },
     });
 
     this.producer = this.kafka.producer();
     this.consumer = this.kafka.consumer({
-      groupId: process.env.KAFKA_GROUP_ID || 'pln-engine-group'
+      groupId: process.env.KAFKA_GROUP_ID || 'pln-engine-group',
     });
   }
 
@@ -56,11 +58,13 @@ export class KafkaService implements KafkaServiceInterface {
     try {
       await this.producer.send({
         topic,
-        messages: [{
-          key: message.id || Date.now().toString(),
-          value: JSON.stringify(message),
-          timestamp: Date.now().toString()
-        }]
+        messages: [
+          {
+            key: message.id || Date.now().toString(),
+            value: JSON.stringify(message),
+            timestamp: Date.now().toString(),
+          },
+        ],
       });
       console.log(`📤 Message sent to topic ${topic}:`, message);
     } catch (error) {
@@ -69,7 +73,10 @@ export class KafkaService implements KafkaServiceInterface {
     }
   }
 
-  async subscribe(topic: KafkaTopics, callback: (payload: EachMessagePayload) => Promise<void>): Promise<void> {
+  async subscribe(
+    topic: KafkaTopics,
+    callback: (payload: EachMessagePayload) => Promise<void>,
+  ): Promise<void> {
     if (!this.isConnected) {
       throw new Error('Kafka consumer is not connected');
     }
@@ -77,14 +84,20 @@ export class KafkaService implements KafkaServiceInterface {
     try {
       await this.consumer.subscribe({ topic, fromBeginning: false });
       await this.consumer.run({
-        eachMessage: async (payload) => {
+        eachMessage: async payload => {
           try {
-            console.log(`📥 Message received from topic ${topic}:`, payload.message.value?.toString());
+            console.log(
+              `📥 Message received from topic ${topic}:`,
+              payload.message.value?.toString(),
+            );
             await callback(payload);
           } catch (error) {
-            console.error(`❌ Error processing message from topic ${topic}:`, error);
+            console.error(
+              `❌ Error processing message from topic ${topic}:`,
+              error,
+            );
           }
-        }
+        },
       });
       console.log(`✅ Subscribed to topic ${topic}`);
     } catch (error) {

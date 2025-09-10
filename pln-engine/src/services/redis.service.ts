@@ -1,7 +1,9 @@
 import { createClient, RedisClientType } from 'redis';
-import { RedisServiceInterface } from '../interfaces/redis.interface';
+import { injectable, singleton } from 'tsyringe';
 
-export class RedisService implements RedisServiceInterface {
+@injectable()
+@singleton()
+export class RedisService {
   private client: RedisClientType;
   private isConnected: boolean = false;
 
@@ -9,12 +11,12 @@ export class RedisService implements RedisServiceInterface {
     this.client = createClient({
       socket: {
         host: process.env.REDIS_HOST || 'redis',
-        port: parseInt(process.env.REDIS_PORT || '6379', 10)
+        port: parseInt(process.env.REDIS_PORT || '6379', 10),
       },
-      password: process.env.REDIS_PASSWORD || 'your_redis_password'
+      password: process.env.REDIS_PASSWORD || 'your_redis_password',
     });
 
-    this.client.on('error', (error) => {
+    this.client.on('error', error => {
       console.error('Redis Client Error:', error);
       this.isConnected = false;
     });

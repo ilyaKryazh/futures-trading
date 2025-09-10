@@ -134,7 +134,6 @@ services:
       - postgres
     volumes:
       - ./pln-engine:/app
-      - /app/node_modules
     restart: unless-stopped
 volumes:
   kafka_data:

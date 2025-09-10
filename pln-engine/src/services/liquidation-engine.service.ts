@@ -3,10 +3,11 @@ import { DatabaseService } from './database.service';
 import { KafkaService } from './kafka.service';
 import { RedisService } from './redis.service';
 import { KafkaTopics } from '../enums/kafka-topics.enum';
-import { LiquidationEngineInterface } from '../interfaces/liquidation-engine.interface';
+import { injectable } from 'tsyringe';
 import Decimal from 'decimal.js';
 
-export class LiquidationEngine implements LiquidationEngineInterface {
+@injectable()
+export class LiquidationEngine {
   private prisma: PrismaClient;
   private kafkaService: KafkaService;
   private redisService: RedisService;
@@ -14,11 +15,17 @@ export class LiquidationEngine implements LiquidationEngineInterface {
   private isRunning: boolean = false;
   private checkInterval: NodeJS.Timeout | null = null;
 
-  constructor(databaseService: DatabaseService, kafkaService: KafkaService, redisService: RedisService) {
+  constructor(
+    databaseService: DatabaseService,
+    kafkaService: KafkaService,
+    redisService: RedisService,
+  ) {
     this.prisma = databaseService.client;
     this.kafkaService = kafkaService;
     this.redisService = redisService;
-    this.liquidationThreshold = parseFloat(process.env.LIQUIDATION_THRESHOLD || '0.1');
+    this.liquidationThreshold = parseFloat(
+      process.env.LIQUIDATION_THRESHOLD || '0.1',
+    );
   }
 
   async start(): Promise<void> {
@@ -29,7 +36,10 @@ export class LiquidationEngine implements LiquidationEngineInterface {
     this.startPositionMonitoring();
 
     // Subscribe to price updates
-    await this.kafkaService.subscribe(KafkaTopics.PRICE_UPDATE, this.handlePriceUpdate.bind(this));
+    await this.kafkaService.subscribe(
+      KafkaTopics.PRICE_UPDATE,
+      this.handlePriceUpdate.bind(this),
+    );
 
     console.log('✅ Liquidation Engine started successfully');
   }
@@ -62,9 +72,9 @@ export class LiquidationEngine implements LiquidationEngineInterface {
 
       // Update price in Redis for quick access
       await this.redisService.set(
-        `price:${priceData.symbol}`,
+        priceData.symbol,
         priceData.price.toString(),
-        60 // 1 minute TTL
+        60, // 1 minute TTL
       );
 
       // Check positions for this instrument
@@ -78,11 +88,13 @@ export class LiquidationEngine implements LiquidationEngineInterface {
     try {
       const openPositions = await this.prisma.position.findMany({
         where: { status: PositionStatus.OPEN },
-        include: { instrument: true }
+        include: { instrument: true },
       });
 
       for (const position of openPositions) {
-        const currentPrice = await this.getCurrentPrice(position.instrument.symbol);
+        const currentPrice = await this.getCurrentPrice(
+          position.instrument.symbol,
+        );
         if (currentPrice) {
           await this.checkPositionLiquidation(position, currentPrice);
         }
@@ -92,14 +104,17 @@ export class LiquidationEngine implements LiquidationEngineInterface {
     }
   }
 
-  private async checkPositionsForInstrument(symbol: string, currentPrice: number): Promise<void> {
+  private async checkPositionsForInstrument(
+    symbol: string,
+    currentPrice: number,
+  ): Promise<void> {
     try {
       const positions = await this.prisma.position.findMany({
         where: {
           status: PositionStatus.OPEN,
-          instrument: { symbol }
+          instrument: { symbol },
         },
-        include: { instrument: true }
+        include: { instrument: true },
       });
 
       for (const position of positions) {
@@ -110,7 +125,10 @@ export class LiquidationEngine implements LiquidationEngineInterface {
     }
   }
 
-  private async checkPositionLiquidation(position: Position, currentPrice: number): Promise<void> {
+  private async checkPositionLiquidation(
+    position: Position,
+    currentPrice: number,
+  ): Promise<void> {
     try {
       const entryPrice = new Decimal(position.entryPrice);
       const currentPriceDecimal = new Decimal(currentPrice);
@@ -137,13 +155,21 @@ export class LiquidationEngine implements LiquidationEngineInterface {
         await this.updatePositionPnL(position.id, currentPnL);
       }
     } catch (error) {
-      console.error(`❌ Error checking liquidation for position ${position.id}:`, error);
+      console.error(
+        `❌ Error checking liquidation for position ${position.id}:`,
+        error,
+      );
     }
   }
 
-  private async liquidatePosition(position: Position, liquidationPrice: number): Promise<void> {
+  private async liquidatePosition(
+    position: Position,
+    liquidationPrice: number,
+  ): Promise<void> {
     try {
-      console.log(`🚨 LIQUIDATING POSITION ${position.id} at price ${liquidationPrice}`);
+      console.log(
+        `🚨 LIQUIDATING POSITION ${position.id} at price ${liquidationPrice}`,
+      );
 
       // Update position status to liquidated
       const liquidatedPosition = await this.prisma.position.update({
@@ -152,19 +178,19 @@ export class LiquidationEngine implements LiquidationEngineInterface {
           status: PositionStatus.LIQUIDATED,
           closedAt: new Date(),
           closedPrice: liquidationPrice.toString(),
-          pnl: await this.calculateFinalPnL(position, liquidationPrice)
-        }
+          pnl: await this.calculateFinalPnL(position, liquidationPrice),
+        },
       });
 
       // Cancel any open orders for this position
       await this.prisma.order.updateMany({
         where: {
           positionId: position.id,
-          status: { in: [OrderStatus.NEW, OrderStatus.FILLED] }
+          status: { in: [OrderStatus.NEW, OrderStatus.FILLED] },
         },
         data: {
-          status: OrderStatus.CANCELLED
-        }
+          status: OrderStatus.CANCELLED,
+        },
       });
 
       // Publish liquidation event
@@ -177,7 +203,7 @@ export class LiquidationEngine implements LiquidationEngineInterface {
         liquidationPrice: liquidationPrice.toString(),
         quantity: position.quantity,
         leverage: position.leverage,
-        pnl: liquidatedPosition.pnl
+        pnl: liquidatedPosition.pnl,
       });
 
       console.log(`✅ Position ${position.id} liquidated successfully`);
@@ -186,20 +212,26 @@ export class LiquidationEngine implements LiquidationEngineInterface {
     }
   }
 
-  private async updatePositionPnL(positionId: string, currentPnL: Decimal): Promise<void> {
+  private async updatePositionPnL(
+    positionId: string,
+    currentPnL: Decimal,
+  ): Promise<void> {
     try {
       await this.prisma.position.update({
         where: { id: positionId },
         data: {
-          pnl: currentPnL.toFixed(8)
-        }
+          pnl: currentPnL.toFixed(8),
+        },
       });
     } catch (error) {
       console.error(`❌ Error updating PnL for position ${positionId}:`, error);
     }
   }
 
-  private async calculateFinalPnL(position: Position, closePrice: number): Promise<string> {
+  private async calculateFinalPnL(
+    position: Position,
+    closePrice: number,
+  ): Promise<string> {
     const entryPrice = new Decimal(position.entryPrice);
     const closePriceDecimal = new Decimal(closePrice);
     const quantity = new Decimal(position.quantity);
@@ -216,7 +248,7 @@ export class LiquidationEngine implements LiquidationEngineInterface {
 
   private async getCurrentPrice(symbol: string): Promise<number | null> {
     try {
-      const priceStr = await this.redisService.get(`price:${symbol}`);
+      const priceStr = await this.redisService.get(symbol);
       return priceStr ? parseFloat(priceStr) : null;
     } catch (error) {
       console.error(`❌ Error getting current price for ${symbol}:`, error);
@@ -229,14 +261,16 @@ export class LiquidationEngine implements LiquidationEngineInterface {
       const positions = await this.prisma.position.findMany({
         where: {
           userId,
-          status: PositionStatus.OPEN
+          status: PositionStatus.OPEN,
         },
-        include: { instrument: true }
+        include: { instrument: true },
       });
 
       const riskData = [];
       for (const position of positions) {
-        const currentPrice = await this.getCurrentPrice(position.instrument.symbol);
+        const currentPrice = await this.getCurrentPrice(
+          position.instrument.symbol,
+        );
         if (currentPrice) {
           const entryPrice = new Decimal(position.entryPrice);
           const currentPriceDecimal = new Decimal(currentPrice);
@@ -252,7 +286,10 @@ export class LiquidationEngine implements LiquidationEngineInterface {
 
           const margin = new Decimal(position.margin);
           const marginRatio = currentPnL.div(margin);
-          const liquidationPrice = this.calculateLiquidationPrice(position, currentPrice);
+          const liquidationPrice = this.calculateLiquidationPrice(
+            position,
+            currentPrice,
+          );
 
           riskData.push({
             positionId: position.id,
@@ -265,7 +302,11 @@ export class LiquidationEngine implements LiquidationEngineInterface {
             currentPnL: currentPnL.toFixed(8),
             marginRatio: marginRatio.toFixed(4),
             liquidationPrice: liquidationPrice.toFixed(8),
-            riskLevel: marginRatio.lte(-0.5) ? 'HIGH' : marginRatio.lte(-0.2) ? 'MEDIUM' : 'LOW'
+            riskLevel: marginRatio.lte(-0.5)
+              ? 'HIGH'
+              : marginRatio.lte(-0.2)
+              ? 'MEDIUM'
+              : 'LOW',
           });
         }
       }
@@ -277,7 +318,10 @@ export class LiquidationEngine implements LiquidationEngineInterface {
     }
   }
 
-  private calculateLiquidationPrice(position: Position, currentPrice: number): Decimal {
+  private calculateLiquidationPrice(
+    position: Position,
+    currentPrice: number,
+  ): Decimal {
     const entryPrice = new Decimal(position.entryPrice);
     const quantity = new Decimal(position.quantity);
     const leverage = position.leverage;
