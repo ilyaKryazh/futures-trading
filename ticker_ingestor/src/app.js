@@ -53,6 +53,14 @@ ws.on("open", async () => {
   producer = kafka.producer();
   await producer.connect();
   console.log("Connected to WebSocket");
+
+  ws.send(
+    JSON.stringify({
+      method: "SUBSCRIBE",
+      params: ["btcusdt@ticker"],
+      id: 1,
+    })
+  );
 });
 
 ws.on("message", async (event) => {
@@ -67,12 +75,11 @@ ws.on("message", async (event) => {
   };
   try {
     if (!jsonData.hasOwnProperty("result")) {
-      //TODO: add zod validation
       await Promise.all([
         redisClient.set(jsonData.s, JSON.stringify(payload)),
         producer &&
           producer.send({
-            topic: "test-topic",
+            topic: "price-update",
             messages: [{ value: JSON.stringify(payload) }],
           }),
       ]);
@@ -100,20 +107,14 @@ app.get('/health', (req, res) => {
   res.json({ status: 'OK', timestamp: new Date().toISOString() });
 });
 
-app.get('/subscribe', (req, res) => {
-  ws.send(JSON.stringify({
-    method: 'SUBSCRIBE',
-    params: ['btcusdt@ticker'],
-    id: 1
-  }));
-});
-
-app.get('/unsubscribe', (req, res) => {
-  ws.send(JSON.stringify({
-    method: 'UNSUBSCRIBE',
-    params: ['btcusdt@ticker'],
-    id: 1
-  }));
+app.get("/stop", (req, res) => {
+  ws.send(
+    JSON.stringify({
+      method: "UNSUBSCRIBE",
+      params: ["btcusdt@ticker"],
+      id: 1,
+    })
+  );
 });
 
 
