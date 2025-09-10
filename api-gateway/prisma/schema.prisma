@@ -13,7 +13,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   extensions = [uuidOssp(map: "uuid-ossp")]
-  url      = "postgresql://postgres:your_postgres_password@postgres:5432/futures_db?schema=public"
+  url      = env("POSTGRES_URL")
 }
 
 model User {

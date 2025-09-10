@@ -38,26 +38,24 @@ redisClient.on('connect', () => {
 
 //Kafka
 const kafka = new Kafka({
-  clientId: 'ticker-ingestor',
-  brokers: ['kafka:9092'],
-})
-let producer = null
+  clientId: "ticker-ingestor",
+  brokers: [process.env.KAFKA_BROKERS || "kafka:9092"],
+});
+let producer = null;
 
-const ws = new WebSocket('wss://stream.binance.com:9443/ws');
-app.get('/test', async (req, res) => {
-
-  await producer.disconnect()
-  res.json({ message: 'Hello World' });
+const ws = new WebSocket("wss://stream.binance.com:9443/ws");
+app.get("/test", async (req, res) => {
+  await producer.disconnect();
+  res.json({ message: "Hello World" });
 });
 
-ws.on('open', async() => {
-  producer = kafka.producer()
-  await producer.connect()
-  console.log('Connected to WebSocket');
-
+ws.on("open", async () => {
+  producer = kafka.producer();
+  await producer.connect();
+  console.log("Connected to WebSocket");
 });
 
-ws.on('message', async (event) => {
+ws.on("message", async (event) => {
   const data = event.data || event.toString();
   const jsonData = JSON.parse(data);
 
@@ -66,31 +64,35 @@ ws.on('message', async (event) => {
     latest_price: jsonData.c,
     mark_price: jsonData.mp,
     timestamp: jsonData.E,
-  }
+  };
   try {
-    if (!jsonData.hasOwnProperty('result')) { //TODO: add zod validation
-      await Promise.all([redisClient.set(jsonData.s, JSON.stringify(payload)),
-        producer && producer.send({
-        topic: 'test-topic',
-        messages: [{ value: JSON.stringify(payload) }],
-      })]);
+    if (!jsonData.hasOwnProperty("result")) {
+      //TODO: add zod validation
+      await Promise.all([
+        redisClient.set(jsonData.s, JSON.stringify(payload)),
+        producer &&
+          producer.send({
+            topic: "test-topic",
+            messages: [{ value: JSON.stringify(payload) }],
+          }),
+      ]);
 
       console.log(await redisClient.get(jsonData.s));
     }
   } catch (error) {
-    console.error('Error', error);
+    console.error("Error", error);
   }
-
 });
 
-ws.on('error', (error) => {
-  console.error('WebSocket error:', error.message);
-
+ws.on("error", (error) => {
+  console.error("WebSocket error:", error.message);
 });
-ws.on('close', () => {
+ws.on("close", () => {
   redisClient.quit();
-  producer.disconnect();
-  console.log('Disconnected from WebSocket');
+  if (producer) {
+    producer.disconnect();
+  }
+  console.log("Disconnected from WebSocket");
 });
 
 // Health check

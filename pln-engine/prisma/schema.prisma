@@ -1,0 +1,144 @@
+// This is your Prisma schema file for pln-engine
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider = "postgresql"
+  extensions = [uuidOssp(map: "uuid-ossp")]
+  url      = env("POSTGRES_URL")
+}
+
+// Re-export the same models as api-gateway for consistency
+model User {
+  id  String  @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  email     String      @unique
+  name      String?
+  password  String
+  tokens    Token[]
+  orders    Order[]
+  positions Position[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Token {
+  id  String  @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  access_token String?
+  refresh_token String?
+  userId  String @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("tokens")
+}
+
+model Instrument {
+  id          String       @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  symbol      String       @unique @db.VarChar(50)
+  baseAsset   String?      @db.VarChar(50)
+  quoteAsset  String?      @db.VarChar(50)
+  tickSize    Decimal?     @db.Decimal(18, 8)
+  lotSize     Decimal?     @db.Decimal(18, 8)
+  createdAt   DateTime    @default(now())
+  orders      Order[]
+  positions   Position[]
+
+  @@map("instruments")
+}
+
+model Order {
+  id            String      @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  userId        String      @db.Uuid
+  instrumentId  String      @db.Uuid
+  positionId    String?     @db.Uuid
+  type          OrderType
+  side          OrderSide
+  price         Decimal?    @db.Decimal(18, 8)
+  quantity      Decimal     @db.Decimal(18, 8)
+  status        OrderStatus
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Relations
+  user          User        @relation(fields: [userId], references: [id])
+  instrument    Instrument  @relation(fields: [instrumentId], references: [id])
+  position      Position?   @relation(fields: [positionId], references: [id])
+  executions    Execution[]
+
+  @@map("orders")
+}
+
+model Position {
+  id            String      @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  userId        String      @db.Uuid
+  instrumentId  String      @db.Uuid
+  side          PositionSide
+  entryPrice    Decimal     @db.Decimal(18, 8)
+  quantity      Decimal     @db.Decimal(18, 8)
+  leverage      Int
+  margin        Decimal     @db.Decimal(18, 8)
+  status        PositionStatus
+  openedAt      DateTime
+  closedAt      DateTime?
+  closedPrice   Decimal?    @db.Decimal(18, 8)
+  pnl           Decimal?    @db.Decimal(18, 8)
+  stopLoss      Decimal?    @db.Decimal(18, 8)
+  takeProfit    Decimal?    @db.Decimal(18, 8)
+
+  // Relations
+  user          User        @relation(fields: [userId], references: [id])
+  instrument    Instrument  @relation(fields: [instrumentId], references: [id])
+  orders        Order[]
+
+  @@map("positions")
+}
+
+model Execution {
+  id            String      @id @default(dbgenerated("uuid_generate_v1()")) @db.Uuid
+  orderId       String      @db.Uuid
+  executedPrice Decimal     @db.Decimal(18, 8)
+  executedQty   Decimal     @db.Decimal(18, 8)
+  fee           Decimal     @db.Decimal(18, 8) @default(0)
+  executedAt    DateTime    @default(now())
+
+  // Relations
+  order         Order       @relation(fields: [orderId], references: [id])
+
+  @@map("executions")
+}
+
+enum OrderType {
+  MARKET
+  LIMIT
+  STOP_LOSS
+  TAKE_PROFIT
+}
+
+enum OrderSide {
+  BUY
+  SELL
+}
+
+enum OrderStatus {
+  NEW
+  FILLED
+  CANCELLED
+  REJECTED
+}
+
+enum PositionSide {
+  LONG
+  SHORT
+}
+
+enum PositionStatus {
+  OPEN
+  CLOSED
+  LIQUIDATED
+}

@@ -9,12 +9,12 @@ async function bootstrap() {
       transport: Transport.KAFKA,
       options: {
         client: {
-          brokers: ['kafka:9092'],
+          brokers: [process.env.KAFKA_BROKERS || 'kafka:9092'],
         },
       },
     });
 
   await microservice.listen();
-  await app.listen(process.env.PORT ?? 8000);
+  await app.listen(process.env.PORT || process.env.API_GATEWAY_PORT || 8000);
 }
 bootstrap();

@@ -14,15 +14,15 @@ A microservice architecture with Redis and Express for ticker data ingestion.
 
 ## Environment Variables
 
-Create a `.env` file in the `ticker_ingestor` directory with the following variables:
+A common `.env` file is located in the root directory with all necessary environment variables for all services. This file contains:
 
-```bash
-NODE_ENV=development
-PORT=3000
-REDIS_HOST=redis
-REDIS_PORT=6379
-REDIS_PASSWORD=your_redis_password
-```
+- Database configuration (PostgreSQL)
+- Redis configuration
+- Kafka configuration
+- Service ports and hosts
+- Docker volume names
+
+All services automatically load this common environment file. You can modify the `.env` file to customize your configuration.
 
 ## Quick Start
 
@@ -57,26 +57,26 @@ REDIS_PASSWORD=your_redis_password
 
 **Create a ticker:**
 ```bash
-curl -X POST http://localhost:3000/api/ticker \
+curl -X POST http://localhost:${TICKER_INGESTOR_PORT:-3000}/api/ticker \
   -H "Content-Type: application/json" \
   -d '{"symbol": "AAPL", "price": 150.50, "volume": 1000}'
 ```
 
 **Get all tickers:**
 ```bash
-curl http://localhost:3000/api/ticker
+curl http://localhost:${TICKER_INGESTOR_PORT:-3000}/api/ticker
 ```
 
 ## Service Details
 
 ### Redis Service
-- Port: 6379
+- Port: ${REDIS_PORT:-6379}
 - Password protected
 - Persistent data storage
 - Alpine Linux image for smaller size
 
 ### Ticker Ingestor Service
-- Port: 3000
+- Port: ${TICKER_INGESTOR_PORT:-3000}
 - Node.js 18 Alpine
 - Hot reload for development
 - Redis integration

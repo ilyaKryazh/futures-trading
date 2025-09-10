@@ -13,7 +13,7 @@ import { KafkaOrderServiceService } from './kafka-order-service.service';
         options: {
           client: {
             clientId: 'api-gateway',
-            brokers: ['kafka:9092'],
+            brokers: [process.env.KAFKA_BROKERS || 'kafka:9092'],
           },
           consumer: {
             groupId: 'api-gateway-consumer',

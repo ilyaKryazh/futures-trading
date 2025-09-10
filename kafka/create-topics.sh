@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-KAFKA_BROKER="kafka:9092"
+KAFKA_BROKER="${KAFKA_BROKERS:-kafka:9092}"
 MAX_RETRIES=30
 RETRY_INTERVAL=5
 
