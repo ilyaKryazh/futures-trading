@@ -10,5 +10,7 @@
 node_modules
 
 # Prisma generated files
+**/generated/
+**/src/generated/
 **/generated/prisma/
 **/src/generated/prisma/
