@@ -8,3 +8,7 @@
 .env.test
 .env.production
 node_modules
+
+# Prisma generated files
+**/generated/prisma/
+**/src/generated/prisma/
