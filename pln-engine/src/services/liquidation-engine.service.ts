@@ -3,7 +3,7 @@ import { DatabaseService } from './database.service';
 import { KafkaService } from './kafka.service';
 import { RedisService } from './redis.service';
 import { KafkaTopics } from '../enums/kafka-topics.enum';
-import { injectable } from 'tsyringe';
+import { inject, injectable } from 'tsyringe';
 import Decimal from 'decimal.js';
 
 @injectable()
@@ -16,9 +16,9 @@ export class LiquidationEngine {
   private checkInterval: NodeJS.Timeout | null = null;
 
   constructor(
-    databaseService: DatabaseService,
-    kafkaService: KafkaService,
-    redisService: RedisService,
+    @inject(DatabaseService) databaseService: DatabaseService,
+    @inject(KafkaService) kafkaService: KafkaService,
+    @inject(RedisService) redisService: RedisService,
   ) {
     this.prisma = databaseService.client;
     this.kafkaService = kafkaService;
@@ -31,7 +31,7 @@ export class LiquidationEngine {
   async start(): Promise<void> {
     console.log('🚀 Starting Liquidation Engine...');
     this.isRunning = true;
-
+    await this.kafkaService.connect();
     // Start periodic position monitoring
     this.startPositionMonitoring();
 

@@ -4,6 +4,7 @@ import { KafkaService } from './kafka.service';
 import { KafkaTopics } from '../enums/kafka-topics.enum';
 import Decimal from 'decimal.js';
 import { PrismaClient } from '@prisma/client';
+import { inject, injectable } from 'tsyringe';
 
 export type OrderData = {
   id: string;
@@ -13,18 +14,22 @@ export type OrderData = {
   quantity: number;
 };
 
+@injectable()
 export class PositionEngine {
   private prisma: PrismaClient;
   private kafkaService: KafkaService;
 
-  constructor(databaseService: DatabaseService, kafkaService: KafkaService) {
+  constructor(
+    @inject(DatabaseService) databaseService: DatabaseService,
+    @inject(KafkaService) kafkaService: KafkaService,
+  ) {
     this.prisma = databaseService.client;
     this.kafkaService = kafkaService;
   }
 
   async start(): Promise<void> {
     console.log('🚀 Starting Position Engine...');
-
+    await this.kafkaService.connect();
     // Subscribe to order events
     await this.kafkaService.subscribe(
       KafkaTopics.ORDER_CREATED,
