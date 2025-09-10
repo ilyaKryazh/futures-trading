@@ -1,4 +1,5 @@
 import express from 'express';
+import 'reflect-metadata';
 import { DatabaseService } from './services/database.service';
 import { RedisService } from './services/redis.service';
 import { KafkaService } from './services/kafka.service';
